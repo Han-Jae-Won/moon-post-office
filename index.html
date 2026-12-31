@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>달빛 우체국 — 그림자 배달</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#070b1d;color:#fff;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+#wrap{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;background:radial-gradient(900px 500px at 80% -10%,#2b2a6b,transparent),radial-gradient(700px 500px at 10% 110%,#123a5c,transparent),#070b1d}
+#hud{width:min(1100px,100%);display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.chip{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;backdrop-filter:blur(6px)}
+button{border:0;border-radius:999px;padding:9px 16px;font-weight:900;cursor:pointer;background:#ffd75e;color:#231a00;box-shadow:0 4px 0 #b98a00;transition:.12s}button:active{transform:translateY(3px);box-shadow:0 1px 0 #b98a00}button.ghost{background:rgba(255,255,255,.12);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.25)}
+#stage{position:relative;width:min(1100px,100%);aspect-ratio:16/9;max-height:calc(100dvh - 110px);border-radius:22px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.18)}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:linear-gradient(180deg,rgba(5,8,28,.25),rgba(5,8,28,.78));z-index:5}
+.overlay[hidden]{display:none}h1{margin:0;font-size:clamp(34px,7vw,72px);letter-spacing:-.04em;text-shadow:0 6px 30px #000}h1 span{color:#ffd75e}.sub{font-size:clamp(15px,2.4vw,21px);font-weight:700;opacity:.95}
+.cards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.card{width:150px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:12px;backdrop-filter:blur(8px)}.card b{display:block;font-size:30px}.card small{font-weight:800;line-height:1.35}
+.big{font-size:20px;padding:14px 34px}.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;background:rgba(0,0,0,.55);padding:8px 16px;border-radius:999px;font-weight:900;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+#tip{width:min(1100px,100%);text-align:center;font-size:13px;opacity:.85;font-weight:700}
+@media(max-height:560px){#tip{display:none}.card{width:118px;padding:8px}}
+</style></head><body>
+<div id="wrap">
+ <div id="hud">
+  <div class="row"><span class="chip">🌙 달빛 우체국</span><span class="chip" id="level">레벨 1</span><span class="chip" id="score">점수 0</span><span class="chip" id="mail">✉️ 0/5</span><span class="chip" id="life">❤️❤️❤️</span></div>
+  <div class="row"><button class="ghost" id="soundBtn">🔊 소리</button><button class="ghost" id="pauseBtn">⏸ 멈춤</button><button class="ghost" id="helpBtn">❓ 도움말</button></div>
+ </div>
+ <div id="stage">
+  <canvas id="game" width="1100" height="619"></canvas>
+  <div id="toast"></div>
+  <div class="overlay" id="intro">
+    <h1>달빛 <span>우체국</span></h1>
+    <div class="sub">중력을 뒤집어 천장과 바닥을 오가며, 그림자 고양이를 피해 편지를 배달하세요!</div>
+    <div class="cards">
+      <div class="card"><b>👆</b><small>화면 터치 / 스페이스<br>중력 뒤집기</small></div>
+      <div class="card"><b>✉️</b><small>편지 5개를 모아<br>우체통까지!</small></div>
+      <div class="card"><b>🐈‍⬛</b><small>그림자 고양이와<br>잉크 웅덩이 피하기</small></div>
+      <div class="card"><b>⭐</b><small>별은 보너스<br>연속 수집 콤보!</small></div>
+    </div>
+    <button class="big" id="startBtn">▶ 배달 시작</button>
+    <div class="sub" id="best"></div>
+  </div>
+  <div class="overlay" id="choice" hidden>
+    <h1 style="font-size:clamp(28px,5vw,48px)">배달 완료! 🎉</h1><div class="sub" id="choiceText"></div>
+    <div class="cards" id="choiceCards"></div>
+  </div>
+  <div class="overlay" id="over" hidden>
+    <h1 style="font-size:clamp(30px,6vw,56px)" id="overTitle">오늘 배달 끝!</h1><div class="sub" id="overText"></div>
+    <div class="row"><button class="big" id="againBtn">↻ 다시 배달</button><button class="big ghost" id="copyBtn">📋 기록 복사</button></div>
+  </div>
+ </div>
+ <div id="tip">조작: 화면 클릭·터치 또는 스페이스/↑ = 중력 뒤집기 · P = 멈춤 · M = 소리 · 편지를 모을수록 빨라져요!</div>
+</div>
+<script>
+"use strict";
+const cvs=document.getElementById('game'),ctx=cvs.getContext('2d'),W=1100,H=619,FLOOR=H-72,CEIL=72;
+const $=id=>document.getElementById(id);
+let state='intro',level=1,score=0,lives=3,mailGot=0,mailNeed=5,combo=0,shake=0,time=0,last=0,paused=false;
+let shield=0,magnet=0,slow=0,soundOn=localStorage.getItem('moonpost-sound')!=='0';
+let best=+localStorage.getItem('moonpost-best')||0, unlocked=+localStorage.getItem('moonpost-level')||1;
+let player,items=[],enemies=[],parts=[],floats=[],starsBg=[],buildings=[];
+for(let i=0;i<140;i++)starsBg.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+.4,p:Math.random()*7});
+for(let i=0;i<14;i++)buildings.push({x:i*86,w:60+Math.random()*40,h:90+Math.random()*170});
+let AC=null,bgmTimer=null,noteI=0;
+function audio(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function tone(f,d=.12,type='sine',v=.16,slide=0){if(!soundOn)return;try{const a=audio(),o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),a.currentTime+d);g.gain.setValueAtTime(v,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+function sfx(n){({flip:()=>tone(320,.16,'sine',.14,420),mail:()=>{tone(880,.1,'triangle',.18);setTimeout(()=>tone(1320,.14,'triangle',.16),70)},star:()=>tone(1560,.18,'sine',.16,500),hit:()=>tone(160,.28,'sawtooth',.16,-90),win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.18),i*110)),click:()=>tone(660,.07,'triangle',.12)})[n]?.()}
+function bgm(){clearInterval(bgmTimer);if(!soundOn)return;const seq=[261,329,392,523,392,329,293,392];bgmTimer=setInterval(()=>{if(state==='play'&&!paused)tone(seq[noteI++%seq.length],.42,'sine',.045)},430)}
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1800)}
+function seeded(s){return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}}
+function setup(lv){
+ level=lv;mailGot=0;mailNeed=5+Math.min(3,Math.floor((lv-1)/3));combo=0;items=[];enemies=[];parts=[];floats=[];
+ player={x:150,y:FLOOR-34,vy:0,g:1,r:30,rot:0,inv:0,run:0};
+ const rnd=seeded(1234+lv*777),speed=250+lv*28;
+ for(let i=0;i<mailNeed;i++)items.push({type:'mail',x:420+i*430+rnd()*160,y:rnd()<.5?CEIL+42:FLOOR-42,taken:false,bob:rnd()*7});
+ for(let i=0;i<6+lv;i++)items.push({type:'star',x:500+i*330+rnd()*180,y:150+rnd()*(H-300),taken:false,bob:rnd()*7});
+ const n=4+lv;
+ for(let i=0;i<n;i++){const top=rnd()<.5;enemies.push({type:rnd()<.65?'cat':'ink',x:650+i*420+rnd()*220,y:top?CEIL+30:FLOOR-30,top,ph:rnd()*7})}
+ player.speed=speed;updateHud();
+}
+function updateHud(){$('level').textContent='레벨 '+level;$('score').textContent='점수 '+score.toLocaleString();$('mail').textContent=`✉️ ${mailGot}/${mailNeed}`;$('life').textContent='❤️'.repeat(Math.max(0,lives))+(shield?' 🛡️':'');$('best').textContent=best?`최고 점수 ${best.toLocaleString()} · 열린 레벨 ${unlocked}`:'';$('soundBtn').textContent=soundOn?'🔊 소리':'🔇 소리'}
+function burst(x,y,col,n=18){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*360,vy:(Math.random()-.5)*360,life:.7,col,r:2+Math.random()*4})}
+function floatText(x,y,t,col='#ffd75e'){floats.push({x,y,t,col,life:1.1})}
+function flip(){if(state!=='play'||paused)return;player.g*=-1;player.vy=player.g*120;sfx('flip');burst(player.x,player.y,'#9fd8ff',10)}
+function start(lv=1){score=lv===1?0:score;lives=3;shield=magnet=slow=0;setup(lv);state='play';paused=false;$('intro').hidden=true;$('over').hidden=true;$('choice').hidden=true;audio();bgm();toast('👆 눌러서 중력을 뒤집으세요!')}
+function hurt(){if(player.inv>0)return;if(shield>0){shield--;player.inv=1.6;toast('🛡️ 방패가 막아줬어요!');sfx('star');updateHud();return}
+ lives--;combo=0;shake=14;player.inv=1.8;sfx('hit');burst(player.x,player.y,'#ff6b81',26);updateHud();
+ if(lives<=0)gameOver(false);else toast('아야! 남은 하트 '+lives)}
+function gameOver(win){state='over';best=Math.max(best,score);localStorage.setItem('moonpost-best',best);unlocked=Math.max(unlocked,level);localStorage.setItem('moonpost-level',unlocked);
+ $('overTitle').textContent=win?'전설의 배달부! 🏆':'오늘 배달 끝! 🌙';
+ $('overText').innerHTML=`레벨 ${level} · 점수 <b>${score.toLocaleString()}</b> · 최고 ${best.toLocaleString()}<br>${win?'모든 편지를 배달했어요!':'편지를 더 모아 다시 도전해 보세요.'}`;
+ $('over').hidden=false;if(win)sfx('win');updateHud()}
+function levelClear(){state='choice';score+=300+level*50;sfx('win');burst(player.x,player.y,'#ffd75e',50);
+ if(level>=10){gameOver(true);return}
+ unlocked=Math.max(unlocked,level+1);localStorage.setItem('moonpost-level',unlocked);
+ $('choiceText').textContent=`레벨 ${level} 완료! 다음 배달을 도와줄 선물을 하나 고르세요.`;
+ const opts=[{i:'🛡️',t:'달빛 방패',d:'한 번 맞아도 괜찮아요',f:()=>shield++},{i:'🧲',t:'편지 자석',d:'가까운 편지가 끌려와요',f:()=>magnet=1},{i:'🐌',t:'느긋한 바람',d:'속도가 조금 느려져요',f:()=>slow=1},{i:'❤️',t:'하트 회복',d:'하트 +1 (최대 5)',f:()=>lives=Math.min(5,lives+1)}];
+ const picks=opts.sort(()=>Math.random()-.5).slice(0,3);$('choiceCards').innerHTML='';
+ picks.forEach(o=>{const d=document.createElement('div');d.className='card';d.style.cursor='pointer';d.innerHTML=`<b>${o.i}</b><small>${o.t}<br>${o.d}</small>`;d.onclick=()=>{o.f();sfx('click');$('choice').hidden=true;setup(level+1);state='play';toast('레벨 '+(level)+' 시작!')};$('choiceCards').appendChild(d)});
+ $('choice').hidden=false;updateHud()}
+function update(dt){
+ time+=dt;if(shake>0)shake=Math.max(0,shake-dt*30);
+ parts=parts.filter(p=>(p.life-=dt)>0);parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt});
+ floats=floats.filter(f=>(f.life-=dt)>0);floats.forEach(f=>f.y-=42*dt);
+ if(state!=='play'||paused)return;
+ const sp=player.speed*(slow?.82:1)*(1+mailGot*.035);
+ player.vy+=player.g*1900*dt;player.y+=player.vy*dt;player.run+=dt*14;player.inv=Math.max(0,player.inv-dt);
+ if(player.y>FLOOR-30){player.y=FLOOR-30;player.vy=0}if(player.y<CEIL+30){player.y=CEIL+30;player.vy=0}
+ player.rot+=((player.g>0?0:Math.PI)-player.rot)*Math.min(1,dt*10);
+ items.forEach(it=>{it.x-=sp*dt;if(it.taken)return;
+   if(magnet&&it.type==='mail'){const dx=player.x-it.x,dy=player.y-it.y,d=Math.hypot(dx,dy);if(d<230&&d>1){it.x+=dx/d*260*dt;it.y+=dy/d*260*dt}}
+   if(Math.hypot(player.x-it.x,player.y-it.y)<58){it.taken=true;combo++;
+     if(it.type==='mail'){mailGot++;score+=100+combo*10;sfx('mail');floatText(it.x,it.y-30,'✉️ +'+(100+combo*10));burst(it.x,it.y,'#ffd75e',16);if(mailGot>=mailNeed)setTimeout(levelClear,350)}
+     else{score+=50+combo*5;sfx('star');floatText(it.x,it.y-30,'⭐ +'+(50+combo*5),'#fff3a6');burst(it.x,it.y,'#fff3a6',12)}
+     updateHud()}
+   if(it.x<-60&&!it.taken){it.x=W+500+Math.random()*400;it.y=Math.random()<.5?CEIL+42:FLOOR-42;if(it.type==='mail')toast('편지가 다시 날아와요! ✉️')}});
+ enemies.forEach(e=>{e.x-=sp*dt;e.ph+=dt*5;if(e.x<-80){e.x=W+300+Math.random()*700;e.top=Math.random()<.5;e.y=e.top?CEIL+30:FLOOR-30}
+   if(Math.hypot(player.x-e.x,player.y-e.y)<(e.type==='cat'?54:48))hurt()});
+ score+=dt*6;if(Math.floor(score)%10===0)updateHud();
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function draw(){
+ ctx.save();if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#111a4d');sky.addColorStop(.55,'#1b2a6b');sky.addColorStop(1,'#0a3a5c');ctx.fillStyle=sky;ctx.fillRect(-20,-20,W+40,H+40);
+ starsBg.forEach(s=>{ctx.globalAlpha=.45+.55*Math.abs(Math.sin(time*1.4+s.p));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc((s.x-time*12)%W<0?(s.x-time*12)%W+W:(s.x-time*12)%W,s.y,s.r,0,7);ctx.fill()});ctx.globalAlpha=1;
+ // moon
+ const mg=ctx.createRadialGradient(950,105,10,950,105,130);mg.addColorStop(0,'rgba(255,240,180,.95)');mg.addColorStop(.35,'rgba(255,225,140,.55)');mg.addColorStop(1,'transparent');ctx.fillStyle=mg;ctx.beginPath();ctx.arc(950,105,130,0,7);ctx.fill();
+ ctx.fillStyle='#ffeeb0';ctx.beginPath();ctx.arc(950,105,52,0,7);ctx.fill();ctx.fillStyle='#f2d98c';[[930,90,9],[965,120,7],[975,88,5]].forEach(c=>{ctx.beginPath();ctx.arc(c[0],c[1],c[2],0,7);ctx.fill()});
+ // buildings parallax
+ buildings.forEach((b,i)=>{let x=((b.x-time*28)%(W+120)+W+120)%(W+120)-60;ctx.fillStyle=i%2?'#131c42':'#182457';ctx.fillRect(x,FLOOR-b.h,b.w,b.h);ctx.fillRect(x,CEIL,b.w,b.h*.55);
+  ctx.fillStyle='rgba(255,215,94,.85)';for(let wy=0;wy<4;wy++)for(let wx=0;wx<3;wx++)if((i+wy+wx)%3)ctx.fillRect(x+10+wx*18,FLOOR-b.h+16+wy*28,8,11)});
+ // floor & ceiling streets
+ [[0,CEIL],[FLOOR,H-FLOOR]].forEach(([y,h])=>{ctx.fillStyle='#26306e';ctx.fillRect(0,y,W,h);ctx.fillStyle='#ffd75e';for(let x=-(time*260%70);x<W;x+=70)ctx.fillRect(x,y===0?CEIL-8:FLOOR+8,38,5)});
+ ctx.fillStyle='rgba(255,255,255,.14)';ctx.fillRect(0,CEIL,W,3);ctx.fillRect(0,FLOOR-3,W,3);
+ // progress mailbox
+ ctx.font='42px serif';ctx.textAlign='center';ctx.fillText('📮',W-58,FLOOR-18);ctx.save();ctx.translate(W-58,CEIL+48);ctx.rotate(Math.PI);ctx.fillText('📮',0,0);ctx.restore();
+ ctx.fillStyle='rgba(255,255,255,.18)';roundRect(330,18,440,14,7);ctx.fill();ctx.fillStyle='#ffd75e';roundRect(330,18,440*(mailGot/mailNeed),14,7);ctx.fill();
+ ctx.fillStyle='#fff';ctx.font='900 15px system-ui';ctx.fillText(`편지 ${mailGot}/${mailNeed}`,550,52);
+ // items
+ items.forEach(it=>{if(it.taken||it.x<-70||it.x>W+80)return;const bob=Math.sin(time*4+it.bob)*6;ctx.save();ctx.translate(it.x,it.y+bob);ctx.shadowColor=it.type==='mail'?'#ffd75e':'#fff';ctx.shadowBlur=18;ctx.font=it.type==='mail'?'44px serif':'36px serif';ctx.fillText(it.type==='mail'?'✉️':'⭐',0,15);ctx.restore()});
+ // enemies
+ enemies.forEach(e=>{if(e.x<-90||e.x>W+90)return;ctx.save();ctx.translate(e.x,e.y+(e.type==='cat'?Math.sin(e.ph)*4:0));if(e.top)ctx.rotate(Math.PI);
+  if(e.type==='cat'){ctx.font='54px serif';ctx.shadowColor='#000';ctx.shadowBlur=16;ctx.fillText('🐈‍⬛',0,20);ctx.shadowBlur=0;ctx.fillStyle='#ffdf6b';ctx.beginPath();ctx.arc(-9,-4,3,0,7);ctx.arc(9,-4,3,0,7);ctx.fill()}
+  else{ctx.fillStyle='#10142e';ctx.beginPath();ctx.ellipse(0,18,48,16,0,0,7);ctx.fill();ctx.fillStyle='rgba(140,170,255,.5)';ctx.beginPath();ctx.ellipse(-14,12,16,5,-.3,0,7);ctx.fill();ctx.font='24px serif';ctx.fillText('🖋️',0,8)}
+  ctx.restore()});
+ // player courier (drawn, animated)
+ if(player){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.rot);if(player.inv>0&&Math.floor(time*14)%2)ctx.globalAlpha=.35;
+  const run=Math.sin(player.run)*10;
+  ctx.strokeStyle='#2b2b4f';ctx.lineWidth=9;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(0,14);ctx.lineTo(-14+run,34);ctx.moveTo(0,14);ctx.lineTo(14-run,34);ctx.stroke(); // legs
+  ctx.fillStyle='#ff8a5c';roundRect(-17,-16,34,36,12);ctx.fill(); // coat
+  ctx.fillStyle='#ffd75e';ctx.fillRect(-17,4,34,7);
+  ctx.fillStyle='#ffe0bd';ctx.beginPath();ctx.arc(2,-30,17,0,7);ctx.fill(); // face
+  ctx.fillStyle='#26306e';ctx.beginPath();ctx.arc(2,-38,18,Math.PI,0);ctx.fill();ctx.fillRect(-18,-40,42,7); // cap
+  ctx.fillStyle='#ffd75e';ctx.font='13px serif';ctx.fillText('🌙',2,-42);
+  ctx.fillStyle='#222';ctx.beginPath();ctx.arc(9,-29,2.6,0,7);ctx.fill();ctx.strokeStyle='#b35c3a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(8,-22,5,.2,2.4);ctx.stroke();
+  ctx.strokeStyle='#ff8a5c';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(12,-6);ctx.lineTo(28,4+run*.5);ctx.stroke(); // arm
+  ctx.fillStyle='#8a5a2b';roundRect(-34,-4,24,26,5);ctx.fill();ctx.font='17px serif';ctx.fillText('✉️',-22,15); // bag
+  if(shield){ctx.strokeStyle='rgba(140,220,255,.85)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-4,46,0,7);ctx.stroke()}
+  ctx.restore();
+  // gravity arrow
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='900 24px system-ui';ctx.fillText(player.g>0?'▼':'▲',player.x,player.y+(player.g>0?-62:78));
+ }
+ parts.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()});ctx.globalAlpha=1;
+ floats.forEach(f=>{ctx.globalAlpha=Math.min(1,f.life);ctx.fillStyle=f.col;ctx.font='900 24px system-ui';ctx.fillText(f.t,f.x,f.y)});ctx.globalAlpha=1;
+ if(paused&&state==='play'){ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='900 52px system-ui';ctx.fillText('⏸ 잠시 멈춤',W/2,H/2)}
+ ctx.restore();
+}
+function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(loop)}
+setup(1);updateHud();requestAnimationFrame(loop);
+$('startBtn').onclick=()=>{sfx('click');start(1)};
+$('againBtn').onclick=()=>{score=0;start(1)};
+$('copyBtn').onclick=async()=>{const t=`🌙 달빛 우체국 레벨 ${level} · 점수 ${score.toLocaleString()}점! 중력을 뒤집어 편지를 배달하는 게임`;try{await navigator.clipboard.writeText(t);toast('기록을 복사했어요! 📋')}catch(e){toast(t)}};
+$('helpBtn').onclick=()=>{state='intro';$('intro').hidden=false;$('over').hidden=true;$('choice').hidden=true};
+$('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'▶ 계속':'⏸ 멈춤'};
+$('soundBtn').onclick=()=>{soundOn=!soundOn;localStorage.setItem('moonpost-sound',soundOn?'1':'0');updateHud();bgm();if(soundOn)sfx('click')};
+cvs.addEventListener('pointerdown',e=>{e.preventDefault();flip()});
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='intro')start(1);else flip()}if(e.key==='p'||e.key==='P')$('pauseBtn').click();if(e.key==='m'||e.key==='M')$('soundBtn').click()});
+</script></body></html>
