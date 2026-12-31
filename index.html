@@ -16,6 +16,15 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;background:rgba(0,0,0,.55);padding:8px 16px;border-radius:999px;font-weight:900;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
 #tip{width:min(1100px,100%);text-align:center;font-size:13px;opacity:.85;font-weight:700}
 @media(max-height:560px){#tip{display:none}.card{width:118px;padding:8px}}
+@media(max-width:700px){
+ .overlay{position:fixed;inset:0;z-index:50;justify-content:flex-start;overflow-y:auto;padding:22px 14px 30px;background:linear-gradient(180deg,rgba(10,14,48,.96),rgba(7,11,29,.98))}
+ h1{font-size:40px}.sub{font-size:15px}
+ .cards{display:grid;grid-template-columns:1fr 1fr;width:min(420px,100%)}
+ .card{width:auto;padding:10px}.card b{font-size:24px}
+ .big{font-size:21px;padding:16px 40px}
+ #startBtn,#againBtn{position:sticky;bottom:10px;z-index:2}
+ #hud .chip{font-size:12px;padding:5px 8px}
+}
 </style></head><body>
 <div id="wrap">
  <div id="hud">
@@ -34,7 +43,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
       <div class="card"><b>🐈‍⬛</b><small>그림자 고양이와<br>잉크 웅덩이 피하기</small></div>
       <div class="card"><b>⭐</b><small>별은 보너스<br>연속 수집 콤보!</small></div>
     </div>
-    <button class="big" id="startBtn">▶ 배달 시작</button>
+    <button type="button" class="big" id="startBtn">▶ 배달 시작</button>
     <div class="sub" id="best"></div>
   </div>
   <div class="overlay" id="choice" hidden>
@@ -53,8 +62,9 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 const cvs=document.getElementById('game'),ctx=cvs.getContext('2d'),W=1100,H=619,FLOOR=H-72,CEIL=72;
 const $=id=>document.getElementById(id);
 let state='intro',level=1,score=0,lives=3,mailGot=0,mailNeed=5,combo=0,shake=0,time=0,last=0,paused=false;
-let shield=0,magnet=0,slow=0,curSpeed=0,hudTimer=0,clearPending=false,soundOn=localStorage.getItem('moonpost-sound')!=='0';
-let best=+localStorage.getItem('moonpost-best')||0, unlocked=+localStorage.getItem('moonpost-level')||1;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let shield=0,magnet=0,slow=0,curSpeed=0,hudTimer=0,clearPending=false,soundOn=store.get('moonpost-sound')!=='0';
+let best=+store.get('moonpost-best')||0, unlocked=+store.get('moonpost-level')||1;
 let player,items=[],enemies=[],parts=[],floats=[],starsBg=[],buildings=[];
 for(let i=0;i<140;i++)starsBg.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+.4,p:Math.random()*7});
 for(let i=0;i<14;i++)buildings.push({x:i*86,w:60+Math.random()*40,h:90+Math.random()*170});
@@ -84,17 +94,17 @@ function floatText(x,y,t,col='#ffd75e'){floats.push({x,y,t,col,life:1.1})}
 function flip(){if(state!=='play'||paused||clearPending)return;
  if(!player.grounded){player.flipBuffer=.16;return} // 착지 직전 입력은 착지하자마자 실행
  player.g*=-1;player.grounded=false;player.vy=player.g*400;player.squash=-.35;sfx('flip');burst(player.x,player.y+player.g*28,'#9fd8ff',10)}
-function start(lv=1){score=lv===1?0:score;lives=3;shield=magnet=slow=0;setup(lv);state='play';paused=false;$('intro').hidden=true;$('over').hidden=true;$('choice').hidden=true;audio();bgm();toast('👆 눌러서 중력을 뒤집으세요!')}
+function start(lv=1){score=lv===1?0:score;lives=3;shield=magnet=slow=0;setup(lv);state='play';paused=false;$('pauseBtn').textContent='⏸ 멈춤';$('intro').hidden=true;$('over').hidden=true;$('choice').hidden=true;try{audio();bgm()}catch(e){}toast('👆 눌러서 중력을 뒤집으세요!')}
 function hurt(){if(player.inv>0)return;if(shield>0){shield--;player.inv=1.6;toast('🛡️ 방패가 막아줬어요!');sfx('star');updateHud();return}
  lives--;combo=0;shake=14;player.inv=1.8;sfx('hit');burst(player.x,player.y,'#ff6b81',26);updateHud();
  if(lives<=0)gameOver(false);else toast('아야! 남은 하트 '+lives)}
-function gameOver(win){state='over';best=Math.max(best,score);localStorage.setItem('moonpost-best',best);unlocked=Math.max(unlocked,level);localStorage.setItem('moonpost-level',unlocked);
+function gameOver(win){state='over';best=Math.max(best,score);store.set('moonpost-best',best);unlocked=Math.max(unlocked,level);store.set('moonpost-level',unlocked);
  $('overTitle').textContent=win?'전설의 배달부! 🏆':'오늘 배달 끝! 🌙';
  $('overText').innerHTML=`레벨 ${level} · 점수 <b>${score.toLocaleString()}</b> · 최고 ${best.toLocaleString()}<br>${win?'모든 편지를 배달했어요!':'편지를 더 모아 다시 도전해 보세요.'}`;
  $('over').hidden=false;if(win)sfx('win');updateHud()}
 function levelClear(){state='choice';score+=300+level*50;sfx('win');burst(player.x,player.y,'#ffd75e',50);
  if(level>=10){gameOver(true);return}
- unlocked=Math.max(unlocked,level+1);localStorage.setItem('moonpost-level',unlocked);
+ unlocked=Math.max(unlocked,level+1);store.set('moonpost-level',unlocked);
  $('choiceText').textContent=`레벨 ${level} 완료! 다음 배달을 도와줄 선물을 하나 고르세요.`;
  const opts=[{i:'🛡️',t:'달빛 방패',d:'한 번 맞아도 괜찮아요',f:()=>shield++},{i:'🧲',t:'편지 자석',d:'가까운 편지가 끌려와요',f:()=>magnet=1},{i:'🐌',t:'느긋한 바람',d:'속도가 조금 느려져요',f:()=>slow=1},{i:'❤️',t:'하트 회복',d:'하트 +1 (최대 5)',f:()=>lives=Math.min(5,lives+1)}];
  const picks=opts.sort(()=>Math.random()-.5).slice(0,3);$('choiceCards').innerHTML='';
@@ -189,12 +199,12 @@ function draw(){
 }
 function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(loop)}
 setup(1);updateHud();requestAnimationFrame(loop);
-$('startBtn').onclick=()=>{sfx('click');start(1)};
+$('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='intro'){sfx('click');start(1)}});$('startBtn').onclick=()=>{if(state==='intro')start(1)};
 $('againBtn').onclick=()=>{score=0;start(1)};
 $('copyBtn').onclick=async()=>{const t=`🌙 달빛 우체국 레벨 ${level} · 점수 ${score.toLocaleString()}점! 중력을 뒤집어 편지를 배달하는 게임`;try{await navigator.clipboard.writeText(t);toast('기록을 복사했어요! 📋')}catch(e){toast(t)}};
 $('helpBtn').onclick=()=>{state='intro';$('intro').hidden=false;$('over').hidden=true;$('choice').hidden=true};
 $('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'▶ 계속':'⏸ 멈춤'};
-$('soundBtn').onclick=()=>{soundOn=!soundOn;localStorage.setItem('moonpost-sound',soundOn?'1':'0');updateHud();bgm();if(soundOn)sfx('click')};
+$('soundBtn').onclick=()=>{soundOn=!soundOn;store.set('moonpost-sound',soundOn?'1':'0');updateHud();bgm();if(soundOn)sfx('click')};
 cvs.addEventListener('pointerdown',e=>{e.preventDefault();flip()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(e.repeat)return;if(state==='intro')start(1);else flip()}if(e.key==='p'||e.key==='P')$('pauseBtn').click();if(e.key==='m'||e.key==='M')$('soundBtn').click()});
 </script></body></html>
